@@ -1,0 +1,2109 @@
+local Rss = game:GetService("ReplicatedStorage")
+local Li = game:GetService("Lighting")
+local plr = game:GetService("Players")
+local user, player = plr.LocalPlayer, plr.LocalPlayer
+local char = user.Character or user.CharacterAdded:Wait()
+local root = char:FindFirstChild("HumanoidRootPart")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local Vehicles = Workspace:WaitForChild("Vehicles")
+local RunService = game:GetService("RunService")
+
+local checkpointsFolder = game:GetService("Workspace").RaceProps:FindFirstChild("Checkpoints")
+
+local RacesQueueData = {
+    " ",
+    "Air Race N/A",
+    "Around The Map N/A",
+    "Beach Dash N/A",
+    "Boat Race N/A",
+    "Circuit Moto Race N/A",
+    "Circuit Race N/A",
+    "Desert Race N/A",
+    "Drag Race N/A",
+    "Highway Race N/A",
+    "Miami City Circuit N/A",
+    "Mountain Dash N/A",
+    "Offroad Race N/A",
+    "Tropical Dash N/A"
+}
+
+
+_G.FarmSped = 300
+_G.VehicleClip = false
+
+local function WaitUntilAlive()
+	repeat
+		task.wait()
+	until user.Character and user.Character:FindFirstChild("HumanoidRootPart") and user.Character:FindFirstChildOfClass("Humanoid")
+	char = user.Character
+	root = char:FindFirstChild("HumanoidRootPart")
+end
+
+local function plrList()
+    local players = {}
+    for _, p in ipairs(game.Players:GetPlayers()) do
+        if p ~= player then
+            table.insert(players, p.Name)
+        end
+    end
+    return players
+end
+
+local selectedPlayer = nil
+
+local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
+local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"))()
+local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"))()
+ 
+local Window = Fluent:CreateWindow({
+    Title = "Anchor Hub",
+    SubTitle = "EXAMPLE SCRIPT NOT RELEASE YET YOU FOOL.",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(500, 320),
+    Acrylic = false,
+    Theme = "Aqua",
+    MinimizeKey = Enum.KeyCode.K
+})
+ 
+local Options = Fluent.Options
+ 
+local Tabs = {
+    Home = Window:AddTab({ Title = "Home", Icon = "user" }),
+    Setting = Window:AddTab({ Title = "Setting", Icon = "settings" }),
+    Race = Window:AddTab({ Title = "Vehicle racing", Icon = "flag" }),
+    BoatRace = Window:AddTab({ Title = "Boat racing", Icon = "sailboat" }),
+    PlaneRace = Window:AddTab({ Title = "Plane racing", Icon = "plane" }),
+    Vehi = Window:AddTab({ Title = "Vehicle", Icon = "car" }),
+    Player = Window:AddTab({ Title = "Player", Icon = "users" }),
+    Races = Window:AddTab({ Title = "Races Status", Icon = "file" }),
+    Ui = Window:AddTab({ Title = "Ui Setting", Icon = "paintbrush" })
+}
+
+
+        Tabs.Home:AddButton({
+        Title = "Copy CFrame",
+        Callback = function()
+        setclipboard(root.CFrame)
+
+        Fluent:Notify({
+         Title = "Info",
+         Content = "Your humanoidrootpart cframe has been copied.",
+         Duration = 5
+         })
+        end
+    })
+
+
+        Tabs.Home:AddButton({
+        Title = "Copy Position",
+        Callback = function()
+        setclipboard(root.Position)
+
+        Fluent:Notify({
+         Title = "Info",
+         Content = "Your humanoidrootpart position has been copied.",
+         Duration = 5
+         })
+        end
+    })
+
+
+
+    local speed = Tabs.Setting:AddDropdown("FarmSped", {
+        Title = "Auto Race Speed",
+        Values = {"Slow", "Normal", "Fast"},
+        Multi = false,
+        Default = 2,
+    })
+
+    speed:OnChanged(function(Value)
+        if Value == "Slow" then
+            _G.FarmSped = 250
+        elseif Value == "Normal" then
+            _G.FarmSped = 300
+        elseif Value == "Fast" then
+            _G.FarmSped = 325
+        end
+    end)
+
+local clip = Tabs.Setting:AddToggle("Noclip", {Title = "Noclip Vehicle", Default = false })
+
+clip:OnChanged(function(bool)
+    _G.VehicleClip = bool
+
+    local success, err = pcall(function()
+        local vehicles = workspace:FindFirstChild("Vehicles")
+        if not vehicles then return end
+
+        local car = vehicles:FindFirstChild(user.Name.."'s Car")
+        if not car or not car.PrimaryPart then return end
+
+        if bool then
+            local bv = car.PrimaryPart:FindFirstChild("BodyVelocity") 
+                or Instance.new("BodyVelocity", car.PrimaryPart)
+
+            bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+            bv.Velocity = Vector3.new(0, 0, 0)
+        else
+            local bv = car.PrimaryPart:FindFirstChild("BodyVelocity")
+            if bv then
+                bv:Destroy()
+            end
+        end
+    end)
+
+    if not success then
+        warn("Noclip error:", err)
+    end
+end)
+
+
+
+local highlight1
+
+local circuit = Tabs.Race:AddToggle("CircuitRace", {Title = "Auto Circuit Race [Best for money]", Default = false })
+
+circuit:OnChanged(function(bool)
+    getfenv().Circuit = bool
+
+    pcall(function()
+        local vehicles = workspace:FindFirstChild("Vehicles")
+        if not vehicles then return end
+
+        local car = vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if not car then return end
+
+        if bool then
+            if not highlight1 then
+                highlight1 = Instance.new("Highlight")
+                highlight1.Parent = car
+                highlight1.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight1.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight1.FillTransparency = 0.5
+                highlight1.OutlineTransparency = 0
+                highlight1.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        else
+            if highlight1 then
+                highlight1:Destroy()
+                highlight1 = nil
+            end
+        end
+    end)
+
+    task.spawn(function()
+        while getfenv().Circuit do
+            task.wait()
+
+            pcall(function()
+
+                local vehicles = workspace:FindFirstChild("Vehicles")
+                if not vehicles then return end
+
+                local car = vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if not car or not car.PrimaryPart then return end
+
+                local races = workspace:WaitForChild("Races")
+                local circuitRace = races:WaitForChild("Circuit Race")
+                local active = circuitRace:GetAttribute("RaceActive")
+
+                local player = game.Players.LocalPlayer
+                local gui = player.PlayerGui.Races
+
+                if gui.Timer.Visible == true 
+                    and gui.Timer.Text == "1"
+                    and active 
+                then
+                    task.wait(1)
+
+                    pcall(function()
+                        car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                        car:PivotTo(CFrame.new(-4754, 5, -1583))
+                    end)
+
+                    local checkpointsFolder = workspace.RaceProps:FindFirstChild("Checkpoints")
+                    if not checkpointsFolder then return end
+
+                    local checks = #checkpointsFolder:GetChildren()
+
+                    for a = 1, 2 do
+                        for i = 1, checks do
+                            checkpointsFolder = workspace.RaceProps:FindFirstChild("Checkpoints")
+                            if not checkpointsFolder then break end
+
+                            local checkpoint = checkpointsFolder:FindFirstChild(tostring(i))
+                            if not checkpoint then break end
+
+                            local model = checkpoint.Display:FindFirstChildOfClass("Model")
+                            if not model then break end
+
+                            local target = model.Border
+                            if not target then break end
+
+                            local dist = (player.Character.HumanoidRootPart.Position - target.Position).Magnitude
+
+                            local TweenService = game:GetService("TweenService")
+
+                            local TweenValue = Instance.new("CFrameValue")
+                            TweenValue.Value = car:GetPrimaryPartCFrame()
+
+                            TweenValue.Changed:Connect(function()
+                                if not circuitRace:GetAttribute("RaceActive") then return end
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end)
+
+                            local tween = TweenService:Create(
+                                TweenValue,
+                                TweenInfo.new(dist / _G.FarmSped, Enum.EasingStyle.Linear),
+                                { Value = target.CFrame * CFrame.new(0, 3.5, 0) }
+                            )
+
+                            tween:Play()
+                            tween.Completed:Wait()
+                        end
+                    end
+
+                elseif not gui.Timer.Visible then
+                    local checkpointsFolder = workspace.RaceProps:FindFirstChild("Checkpoints")
+                    if not checkpointsFolder then
+
+                        if player:DistanceFromCharacter(Vector3.new(535,6,-1592)) > 15 then
+                            pcall(function()
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                                car:PivotTo(CFrame.new(535, 6, -1592))
+                            end)
+                            task.wait(1)
+                        end
+                    end
+                end
+            end)
+        end
+    end)
+end)
+
+
+local highlight2
+
+local mountain = Tabs.Race:AddToggle("MountainRace", {Title = "Auto Mountain Dash Race", Default = false })
+
+mountain:OnChanged(function(bool)
+    getfenv().Mountain = bool
+
+    pcall(function()
+        local vehicles = workspace:FindFirstChild("Vehicles")
+        if not vehicles then return end
+
+        local car = vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if not car then return end
+
+        if bool then
+            if not highlight2 then
+                highlight2 = Instance.new("Highlight")
+                highlight2.Parent = car
+                highlight2.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight2.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight2.FillTransparency = 0.5
+                highlight2.OutlineTransparency = 0
+                highlight2.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        else
+            if highlight2 then
+                highlight2:Destroy()
+                highlight2 = nil
+            end
+        end
+    end)
+
+    task.spawn(function()
+        while getfenv().Mountain do
+            task.wait()
+
+            pcall(function()
+                local vehicles = workspace:FindFirstChild("Vehicles")
+                if not vehicles then return end
+
+                local car = vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if not car or not car.PrimaryPart then return end
+
+                local races = workspace:WaitForChild("Races")
+                local mountainRace = races:WaitForChild("Mountain Dash")
+                local active = mountainRace:GetAttribute("RaceActive")
+
+                local player = game.Players.LocalPlayer
+                local gui = player.PlayerGui.Races
+
+                if gui.Timer.Visible == true 
+                    and gui.Timer.Text == "1"
+                    and active 
+                then
+                    task.wait(1)
+
+                    pcall(function()
+                        car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                        car:PivotTo(CFrame.new(3308, 7, -2309))
+                    end)
+
+                    local checkpointsFolder = workspace.RaceProps:FindFirstChild("Checkpoints")
+                    if not checkpointsFolder then return end
+
+                    local checks = #checkpointsFolder:GetChildren()
+
+                    for a = 1, 2 do
+                        for i = 1, checks do
+
+                            checkpointsFolder = workspace.RaceProps:FindFirstChild("Checkpoints")
+                            if not checkpointsFolder then break end
+
+                            local checkpoint = checkpointsFolder:FindFirstChild(tostring(i))
+                            if not checkpoint then break end
+
+                            local model = checkpoint.Display:FindFirstChildOfClass("Model")
+                            if not model then break end
+
+                            local target = model.Border
+                            if not target then break end
+
+                            local dist = (player.Character.HumanoidRootPart.Position - target.Position).Magnitude
+
+                            local TweenService = game:GetService("TweenService")
+
+                            local TweenValue = Instance.new("CFrameValue")
+                            TweenValue.Value = car:GetPrimaryPartCFrame()
+
+                            TweenValue.Changed:Connect(function()
+                                if not mountainRace:GetAttribute("RaceActive") then return end
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end)
+
+                            local tween = TweenService:Create(
+                                TweenValue,
+                                TweenInfo.new(dist / _G.FarmSped, Enum.EasingStyle.Linear),
+                                { Value = target.CFrame * CFrame.new(0, 3.5, 0) }
+                            )
+
+                            tween:Play()
+                            tween.Completed:Wait()
+                        end
+                    end
+
+                elseif not gui.Timer.Visible then
+                    local checkpointsFolder = workspace.RaceProps:FindFirstChild("Checkpoints")
+                    if not checkpointsFolder then
+                        if player:DistanceFromCharacter(Vector3.new(509,6,-1301)) > 15 then
+                            pcall(function()
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                                car:PivotTo(CFrame.new(509, 6, -1301))
+                            end)
+                            task.wait(1)
+                        end
+                    end
+                end
+            end)
+        end
+    end)
+end)
+
+
+local highlight3
+local map = Tabs.Race:AddToggle("AroundTheMapRace", {Title = "Auto Around The Map Race", Default = false })
+
+map:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight3 then
+                highlight3 = Instance.new("Highlight")
+                highlight3.Parent = car
+                highlight3.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight3.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight3.FillTransparency = 0.5
+                highlight3.OutlineTransparency = 0
+                highlight3.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight3 then
+                highlight3:Destroy()
+                highlight3 = nil
+            end
+        end)
+    end
+
+    getfenv().Around = bool
+
+    while getfenv().Around do
+        task.wait()
+
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Around The Map")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Around and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(3504, 61, 2070))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/_G.FarmSped, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(734, 6, -1365)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(734, 6, -1365))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+
+local highlight4
+local miami = Tabs.Race:AddToggle("MiamiCityCircuitRace", {Title = "Auto Miami City Circuit Race", Default = false })
+
+miami:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight4 then
+                highlight4 = Instance.new("Highlight")
+                highlight4.Parent = car
+                highlight4.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight4.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight4.FillTransparency = 0.5
+                highlight4.OutlineTransparency = 0
+                highlight4.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight4 then
+                highlight4:Destroy()
+                highlight4 = nil
+            end
+        end)
+    end
+
+    getfenv().Miami = bool
+
+    while getfenv().Miami do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Miami City Circuit")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Miami and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(1311, 5, -1628))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/_G.FarmSped, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(748, 6, -1451)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(748, 6, -1451))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight5
+local beach = Tabs.Race:AddToggle("BeachDashRace", {Title = "Auto Beach Dash Race", Default = false })
+
+beach:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight5 then
+                highlight5 = Instance.new("Highlight")
+                highlight5.Parent = car
+                highlight5.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight5.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight5.FillTransparency = 0.5
+                highlight5.OutlineTransparency = 0
+                highlight5.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight5 then
+                highlight5:Destroy()
+                highlight5 = nil
+            end
+        end)
+    end
+
+    getfenv().Beach = bool
+
+    while getfenv().Beach do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Beach Dash")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Beach and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(-4941, 5, 1192))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/_G.FarmSped, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(523, 5, -1387)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(523, 5, -1387))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight6
+local desert = Tabs.Race:AddToggle("DesertRace", {Title = "Auto Desert Race", Default = false })
+
+desert:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight6 then
+                highlight6 = Instance.new("Highlight")
+                highlight6.Parent = car
+                highlight6.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight6.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight6.FillTransparency = 0.5
+                highlight6.OutlineTransparency = 0
+                highlight6.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight6 then
+                highlight6:Destroy()
+                highlight6 = nil
+            end
+        end)
+    end
+
+    getfenv().Desert = bool
+
+    while getfenv().Desert do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Desert Race")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Desert and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(2875, 7, -3395))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/_G.FarmSped, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(742, 5, -1535)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(742, 5, -1535))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight7
+local drag = Tabs.Race:AddToggle("DragRace", {Title = "Auto Drag Race", Default = false})
+
+drag:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight7 then
+                highlight7 = Instance.new("Highlight")
+                highlight7.Parent = car
+                highlight7.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight7.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight7.FillTransparency = 0.5
+                highlight7.OutlineTransparency = 0
+                highlight7.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight7 then
+                highlight7:Destroy()
+                highlight7 = nil
+            end
+        end)
+    end
+
+    getfenv().Drag = bool
+
+    while getfenv().Drag do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Drag Race")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Drag and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(-3225, 5, -2733))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/300, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(752, 6, -1808)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(752, 6, -1808))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight8
+local offroad = Tabs.Race:AddToggle("OffroadRace", {Title = "Auto Offroad Race", Default = false})
+
+offroad:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight8 then
+                highlight8 = Instance.new("Highlight")
+                highlight8.Parent = car
+                highlight8.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight8.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight8.FillTransparency = 0.5
+                highlight8.OutlineTransparency = 0
+                highlight8.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight8 then
+                highlight8:Destroy()
+                highlight8 = nil
+            end
+        end)
+    end
+
+    getfenv().Offroad = bool
+
+    while getfenv().Offroad do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Offroad Race")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Offroad and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(1913, 4, 3379))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/200, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(512, 8, -1482)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(512, 8, -1482))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight9
+local tropical = Tabs.Race:AddToggle("TropicalDashRace", {Title = "Auto Tropical Dash Race", Default = false})
+
+tropical:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight9 then
+                highlight9 = Instance.new("Highlight")
+                highlight9.Parent = car
+                highlight9.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight9.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight9.FillTransparency = 0.5
+                highlight9.OutlineTransparency = 0
+                highlight9.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight9 then
+                highlight9:Destroy()
+                highlight9 = nil
+            end
+        end)
+    end
+
+    getfenv().Tropical = bool
+
+    while getfenv().Tropical do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Tropical Dash")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Tropical and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(2992, -7, -4620))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/200, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(554, 8, -1716)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(554, 8, -1716))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight10
+local circuitmoto = Tabs.Race:AddToggle("CircuitMotoRace", {Title = "Auto Circuit Moto Race", Default = false})
+
+circuitmoto:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+            if car and not highlight10 then
+                highlight10 = Instance.new("Highlight")
+                highlight10.Parent = car
+                highlight10.FillColor = Color3.fromRGB(0, 0, 255)
+                highlight10.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight10.FillTransparency = 0.5
+                highlight10.OutlineTransparency = 0
+                highlight10.DepthMode = Enum.HighlightDepthMode.Occluded
+            end
+        end)
+    else
+        pcall(function()
+            if highlight10 then
+                highlight10:Destroy()
+                highlight10 = nil
+            end
+        end)
+    end
+
+    getfenv().CircuitMoto = bool
+
+    while getfenv().CircuitMoto do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Circuit Moto Race")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().CircuitMoto and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(1075, 8, 4190))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local success3, checkpointsFolder2 = pcall(function()
+                        return workspace.RaceProps:FindFirstChild("Checkpoints")
+                    end)
+                    if not success3 or not checkpointsFolder2 then break end
+
+                    local checkpoint = checkpointsFolder2:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local success4, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success4 or not car or not car.PrimaryPart then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/200, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(591, 8, -1805)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(591, 8, -1805))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+
+local highlight11
+local highway = Tabs.Race:AddToggle("HighwayRace", {Title = "Auto Highway Race", Default = false})
+
+highway:OnChanged(function(bool)
+    if bool then
+        pcall(function()
+            Fluent:Notify({
+                Title = "Info [Auto Highway Race]",
+                Content = "This auto race still have some bugs that make you farm slower so use other one to grinding :D.",
+                Duration = 20
+            })
+        end)
+    else
+        warn("Off")
+    end
+
+    pcall(function()
+        local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if bool and car and not highlight11 then
+            highlight11 = Instance.new("Highlight")
+            highlight11.Parent = car
+            highlight11.FillColor = Color3.fromRGB(0, 0, 255)
+            highlight11.OutlineColor = Color3.fromRGB(255, 255, 255)
+            highlight11.FillTransparency = 0.5
+            highlight11.OutlineTransparency = 0
+            highlight11.DepthMode = Enum.HighlightDepthMode.Occluded
+        elseif not bool and highlight11 then
+            highlight11:Destroy()
+            highlight11 = nil
+        end
+    end)
+
+    getfenv().Highway = bool
+
+    while getfenv().Highway do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Highway Race")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Highway and not race:GetAttribute("RaceActive") then
+            return
+        end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(2911, 67, -11961))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local checkpoint = checkpointsFolder:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local success3, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                    end)
+                    if not success3 or not car or not car.PrimaryPart then break end
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/900, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame * CFrame.new(0,3.5,0)}
+                    )
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(749, 6, -1731)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(749, 6, -1731))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+
+local highlight12
+local boat = Tabs.BoatRace:AddToggle("BoatRace", {Title = "Auto Boat Race", Default = false})
+
+boat:OnChanged(function(bool)
+    pcall(function()
+        local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if bool and car and not highlight12 then
+            highlight12 = Instance.new("Highlight")
+            highlight12.Parent = car
+            highlight12.FillColor = Color3.fromRGB(0, 0, 255)
+            highlight12.OutlineColor = Color3.fromRGB(255, 255, 255)
+            highlight12.FillTransparency = 0.5
+            highlight12.OutlineTransparency = 0
+            highlight12.DepthMode = Enum.HighlightDepthMode.Occluded
+        elseif not bool and highlight12 then
+            highlight12:Destroy()
+            highlight12 = nil
+        end
+    end)
+
+    getfenv().Boat = bool
+
+    while getfenv().Boat do
+        task.wait()
+        local success, race = pcall(function()
+            return workspace.Races:WaitForChild("Boat Race")
+        end)
+        if not success or not race then continue end
+
+        if not getfenv().Boat and not race:GetAttribute("RaceActive") then return end
+
+        local gui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local timer = gui and gui:FindFirstChild("Races") and gui.Races:FindFirstChild("Timer")
+        if not timer then continue end
+
+        if timer.Visible == true and timer.Text == "1" and race:GetAttribute("RaceActive") then
+            task.wait(1)
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(-1220, -6, -4789))
+                end
+            end)
+
+            local success2, checkpointsFolder = pcall(function()
+                return workspace.RaceProps:FindFirstChild("Checkpoints")
+            end)
+            if not success2 or not checkpointsFolder then continue end
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local checkpoint = checkpointsFolder:FindFirstChild(tostring(i))
+                    if not checkpoint then break end
+
+                    local target
+                    local display = checkpoint:FindFirstChild("Display")
+                    if display then
+                        local model = display:FindFirstChildOfClass("Model")
+                        if model and model:FindFirstChild("Border") then
+                            target = model.Border
+                        end
+                    end
+                    target = target or checkpoint
+
+                    local success3, car = pcall(function()
+                        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car')
+                    end)
+                    if not success3 or not car or not car.PrimaryPart then break end
+
+                    local dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - target.Position).Magnitude
+                    local TweenService = game:GetService("TweenService")
+                    local TweenValue = Instance.new("CFrameValue")
+                    TweenValue.Value = car.PrimaryPart.CFrame
+
+                    TweenValue.Changed:Connect(function()
+                        pcall(function()
+                            if not race:GetAttribute("RaceActive") then return end
+                            if car and car.PrimaryPart then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    if not race:GetAttribute("RaceActive") then break end
+
+                    local tween = TweenService:Create(
+                        TweenValue,
+                        TweenInfo.new(dist/_G.FarmSped, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0),
+                        {Value = target.CFrame}
+                    )
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+            end
+        elseif not workspace:FindFirstChild("Checkpoints") and game.Players.LocalPlayer:DistanceFromCharacter(Vector3.new(189, -6, -1127)) > 15 then
+            pcall(function()
+                local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+                if car and car.PrimaryPart then
+                    car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                    car:PivotTo(CFrame.new(189, -6, -1127))
+                end
+            end)
+            task.wait(1)
+        end
+    end
+end)
+
+
+local highlight13
+
+local plane = Tabs.PlaneRace:AddToggle("AirRace", {Title = "Auto Air Race", Default = false})
+
+plane:OnChanged(function(bool)
+    local success, car = pcall(function()
+        return workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+    end)
+
+    if bool then
+        if success and car and not highlight13 then
+            highlight13 = Instance.new("Highlight")
+            highlight13.Parent = car
+            highlight13.FillColor = Color3.fromRGB(0, 0, 255)
+            highlight13.OutlineColor = Color3.fromRGB(255, 255, 255)
+            highlight13.FillTransparency = 0.5
+            highlight13.OutlineTransparency = 0
+            highlight13.DepthMode = Enum.HighlightDepthMode.Occluded
+        end
+    else
+        if highlight13 then
+            highlight13:Destroy()
+            highlight13 = nil
+        end
+    end
+
+    getfenv().Plane = (bool and true or false)
+
+    while getfenv().Plane do
+        task.wait()
+        local raceActive = false
+        local timerVisible = false
+        local timerText = "0"
+        local checkpointsFolder = nil
+        local car = nil
+
+        pcall(function()
+            raceActive = game:GetService("Workspace").Races:WaitForChild("Air Race"):GetAttribute("RaceActive")
+            timerVisible = game.Players.LocalPlayer.PlayerGui.Races.Timer.Visible
+            timerText = game.Players.LocalPlayer.PlayerGui.Races.Timer.Text
+            checkpointsFolder = game:GetService("Workspace").RaceProps:FindFirstChild("Checkpoints")
+            car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        end)
+
+        if not raceActive then break end
+
+        if timerVisible and timerText == "1" and raceActive and car and checkpointsFolder then
+            task.wait(1)
+            pcall(function()
+                car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                car:PivotTo(CFrame.new(4946, 12, -3327))
+            end)
+
+            local checks = #checkpointsFolder:GetChildren()
+            for a = 1, 2 do
+                for i = 1, checks do
+                    local checkpoint = nil
+                    pcall(function()
+                        checkpoint = checkpointsFolder:FindFirstChild(tostring(i))
+                    end)
+                    if not checkpoint then break end
+
+                    local dist = 0
+                    pcall(function()
+                        dist = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - checkpoint.Display:FindFirstChildOfClass("Model").Border.Position).magnitude
+                    end)
+
+                    local TweenService = game:GetService("TweenService")
+                    local TweenInfoToUse = TweenInfo.new(dist / 450, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, false, 0)
+                    local TweenValue = Instance.new("CFrameValue")
+                    pcall(function()
+                        TweenValue.Value = car:GetPrimaryPartCFrame()
+                        TweenValue.Changed:Connect(function()
+                            if raceActive then
+                                car.VehicleSeat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                                car:PivotTo(TweenValue.Value)
+                            end
+                        end)
+                    end)
+
+                    local OnTween = nil
+                    pcall(function()
+                        OnTween = TweenService:Create(TweenValue, TweenInfoToUse, {Value=checkpoint.Display:FindFirstChildOfClass("Model").Border.CFrame * CFrame.new(0,0,0)})
+                        OnTween:Play()
+                        OnTween.Completed:Wait()
+                    end)
+                end
+            end
+        elseif not timerVisible and checkpointsFolder == nil then
+            pcall(function()
+                car.VehicleSeat.AssemblyLinearVelocity = Vector3.zero
+                car:PivotTo(CFrame.new(3876, 11, -3061))
+                task.wait(1)
+            end)
+        end
+    end
+end)
+
+
+    local highlight14
+
+    local DriveFarm = Tabs.Vehi:AddToggle("AutoDriveFarm", {Title = "Auto Farm (Down for a while)", Default = false })
+
+    DriveFarm:OnChanged(function(NO)
+
+if NO then  
+Fluent:Notify({
+    Title = "Info [Auto Farm]",
+    Content = "This function down for a while beacause i use tween so the car will float and game thinks your car are flying and it wont give any money.",
+    Duration = 15
+})
+
+else
+    warn("Off")
+end
+
+
+    local car = game:GetService("Workspace").Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+
+if bool then
+    if not highlight14 then
+        highlight14 = Instance.new("Highlight")
+        highlight14.Parent = car
+        highlight14.FillColor = Color3.fromRGB(0, 0, 255)
+        highlight14.OutlineColor = Color3.fromRGB(255, 255, 255)
+        highlight14.FillTransparency = 0.5
+        highlight14.OutlineTransparency = 0
+        highlight14.DepthMode = Enum.HighlightDepthMode.Occluded
+    end
+else
+    if highlight14 then
+        highlight14:Destroy()
+        highlight14 = nil
+    end
+end
+
+
+        getfenv().autofarm = (bool and true or false)
+        while getfenv().autofarm do
+        local chr = char
+local car = game:GetService("Workspace").Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+car.PrimaryPart=car:FindFirstChild("Weight")
+dist = (chr.HumanoidRootPart.Position-car.PrimaryPart.CFrame.LookVector*1500).Magnitude
+local TweenService = game:GetService("TweenService")
+local TweenInfoToUse = TweenInfo.new(dist/375, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 0, true, 0)
+
+local TweenValue = Instance.new("CFrameValue")
+TweenValue.Value = car:GetPrimaryPartCFrame()
+        
+TweenValue.Changed:Connect(function()
+car:WaitForChild("VehicleSeat").AssemblyLinearVelocity = Vector3.new(0,1,0)
+car:SetPrimaryPartCFrame(TweenValue.Value)
+end)
+local OnTween = TweenService:Create(TweenValue, TweenInfoToUse, {Value=car.PrimaryPart.CFrame+car.PrimaryPart.CFrame.LookVector*1500})
+OnTween:Play()
+OnTween.Completed:Wait()
+end
+    end)
+
+Tabs.Vehi:AddButton({
+    Title = "Teleport to your vehicle",
+    Callback = function()
+        local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if car then
+            local weight = car:FindFirstChild("Weight") or car.PrimaryPart
+            if weight then
+                root.CFrame = weight.CFrame
+            else
+                Fluent:Notify({
+                    Title = "Info",
+                    Content = "Fail to teleport: Vehicle has no Weight or PrimaryPart.",
+                    Duration = 8
+                })
+            end
+        else
+            Fluent:Notify({
+                Title = "Info",
+                Content = "Fail to teleport: Your vehicle is missing.",
+                Duration = 8
+            })
+        end
+    end
+})
+
+
+
+Tabs.Vehi:AddButton({
+    Title = "Destroy your vehicle",
+    Description = "You need to sit on your vehicle. If not, it will just teleport down to the map and do nothing.",
+    Callback = function()
+        local car = workspace.Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if car then
+            local weight = car:FindFirstChild("Weight") or car.PrimaryPart
+            if not weight then
+                Fluent:Notify({
+                    Title = "Info",
+                    Content = "Fail to destroy: Vehicle has no Weight or PrimaryPart.",
+                    Duration = 8
+                })
+                return
+            end
+
+            car.PrimaryPart = weight
+
+            local seat = car:FindFirstChild("VehicleSeat")
+            if seat then
+                seat.AssemblyLinearVelocity = Vector3.zero
+
+                local TweenService = game:GetService("TweenService")
+                local TweenInfoToUse = TweenInfo.new(2.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true, 0)
+                local TweenValue = Instance.new("CFrameValue")
+                TweenValue.Value = car:GetPrimaryPartCFrame()
+                
+                TweenValue.Changed:Connect(function()
+                    seat.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                    car:SetPrimaryPartCFrame(TweenValue.Value)
+                end)
+
+                local OnTween = TweenService:Create(TweenValue, TweenInfoToUse, {Value = CFrame.new(1155, -900, -1305)})
+                OnTween:Play()
+                OnTween.Completed:Wait()
+
+                car:PivotTo(CFrame.new(1155, -900, -1305))
+            else
+                Fluent:Notify({
+                    Title = "Info",
+                    Content = "Fail to destroy: VehicleSeat missing.",
+                    Duration = 8
+                })
+            end
+        else
+            Fluent:Notify({
+                Title = "Info",
+                Content = "Fail to destroy: Your vehicle is missing.",
+                Duration = 8
+            })
+        end
+    end
+})
+
+
+local Queque = Tabs.Races:AddParagraph({
+    Title = "Racing Queue Status",
+    Content = table.concat(RacesQueueData, "\n")
+})
+
+local textLabel
+for _, v in pairs(Queque) do
+    if typeof(v) == "Instance" and v:IsA("TextLabel") then
+        textLabel = v
+        break
+    end
+end
+
+local function getParagraphLabel(paragraph)
+    if typeof(paragraph) == "table" then
+        for _, v in pairs(paragraph) do
+            if typeof(v) == "Instance" and v:IsA("TextLabel") then
+                return v
+            end
+        end
+    elseif typeof(paragraph) == "Instance" and paragraph:IsA("TextLabel") then
+        return paragraph
+    end
+    return nil
+end
+
+spawn(function()
+    RunService.Heartbeat:Connect(function()
+        local RaceFolder = workspace:FindFirstChild("Races")
+        if RaceFolder then
+        RacesQueueData[2] = RaceFolder:FindFirstChild("Air Race"):GetAttribute("RaceActive") and "Air Race  🟢" or "Air Race  🔴"
+        RacesQueueData[3] = RaceFolder:FindFirstChild("Around The Map"):GetAttribute("RaceActive") and "Around The Map  🟢" or "Around The Map  🔴"
+        RacesQueueData[4] = RaceFolder:FindFirstChild("Beach Dash"):GetAttribute("RaceActive") and "Beach Dash  🟢" or "Beach Dash  🔴"
+        RacesQueueData[5] = RaceFolder:FindFirstChild("Boat Race"):GetAttribute("RaceActive") and "Boat Race  🟢" or "Boat Race  🔴"
+        RacesQueueData[6] = RaceFolder:FindFirstChild("Circuit Moto Race"):GetAttribute("RaceActive") and "Circuit Moto Race  🟢" or "Circuit Moto Race  🔴"
+        RacesQueueData[7] = RaceFolder:FindFirstChild("Circuit Race"):GetAttribute("RaceActive") and "Circuit Race  🟢" or "Circuit Race  🔴"
+        RacesQueueData[8] = RaceFolder:FindFirstChild("Desert Race"):GetAttribute("RaceActive") and "Desert Race  🟢" or "Desert Race  🔴"
+        RacesQueueData[9] = RaceFolder:FindFirstChild("Drag Race"):GetAttribute("RaceActive") and "Drag Race  🟢" or "Drag Race  🔴"
+        RacesQueueData[10] = RaceFolder:FindFirstChild("Highway Race"):GetAttribute("RaceActive") and "Highway Race  🟢" or "Highway Race  🔴"
+        RacesQueueData[11] = RaceFolder:FindFirstChild("Miami City Circuit"):GetAttribute("RaceActive") and "Miami City Circuit 🟢" or "Miami City Circuit  🔴"
+        RacesQueueData[12] = RaceFolder:FindFirstChild("Mountain Dash"):GetAttribute("RaceActive") and "Mountain Dash  🟢" or "Mountain Dash  🔴"
+        RacesQueueData[13] = RaceFolder:FindFirstChild("Offroad Race"):GetAttribute("RaceActive") and "Offroad Race  🟢" or "Offroad Race  🔴"
+        RacesQueueData[14] = RaceFolder:FindFirstChild("Tropical Dash"):GetAttribute("RaceActive") and "Tropical Dash  🟢" or "Tropical Dash  🔴"
+        textLabel = getParagraphLabel(Queque)
+        if textLabel then
+            textLabel.Text = table.concat(RacesQueueData, "\n")
+        end
+        end
+    end)
+end)
+
+    local Target = Tabs.Player:AddDropdown("TargetPlayer", {
+        Title = "Select player",
+        Values = plrList(),
+        Multi = false,
+        Default = "None",
+    })
+
+    Target:OnChanged(function(Value)
+        selectedPlayer = Value
+        warn(selectedPlayer)
+    end)
+
+Tabs.Player:AddButton({
+    Title = "Refresh players",
+    Callback = function()
+        local updatedPlayers = plrList()
+
+        if Target.SetValues then
+            Target:SetValues(updatedPlayers)
+        else
+            Target.Values = updatedPlayers
+        end
+
+        Fluent:Notify({
+            Title = "Info",
+            Content = "Update successfully.",
+            Duration = 5
+        })
+    end
+})
+
+local TeleportConnection
+
+local TP = Tabs.Player:AddToggle("TeleportPlr", {Title = "Teleport to selected player", Default = false })
+
+TP:OnChanged(function(enabled)
+local car = game:GetService("Workspace").Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+    if enabled then
+        
+        TeleportConnection = RunService.RenderStepped:Connect(function()
+
+            local targetPlayer = game.Players:FindFirstChild(selectedPlayer)
+            if not targetPlayer then return end
+
+            local targetHRP = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if not targetHRP then return end
+
+            local targetCFrame = targetHRP.CFrame
+
+            if not char.Humanoid.Sit then
+                root.AssemblyLinearVelocity = Vector3.new(0,1,0)
+                root.CFrame = root.CFrame:Lerp(targetCFrame, 0.1)
+            end
+
+            if char.Humanoid.Sit and car then
+
+                local seat = car:FindFirstChild("VehicleSeat")
+                if not seat then return end
+
+                seat.AssemblyLinearVelocity = Vector3.new(0,0.1,0)
+
+                local newCF = car.PrimaryPart.CFrame:Lerp(targetCFrame, 0.1)
+
+                car:PivotTo(newCF)
+            end
+        end)
+
+    else
+        if TeleportConnection then
+            TeleportConnection:Disconnect()
+            TeleportConnection = nil
+        end
+    end
+end)
+
+local view = Tabs.Player:AddToggle("Viewing", {Title = "Spectate selected player", Default = false })
+
+view:OnChanged(function(bool)
+    getfenv().spectate = bool
+        task.wait()
+        if selectedPlayer then
+            local targetPlayer = game.Players:FindFirstChild(selectedPlayer)
+            if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                local myCharacter = char
+                if myCharacter and myCharacter:FindFirstChild("HumanoidRootPart") then
+                 if bool then
+                    spawn(function()
+                        while getfenv().spectate do
+                            task.wait()
+                    Workspace.Camera.CameraSubject = targetPlayer.Character.Humanoid
+                        end
+                    end)
+                 else
+                    Workspace.Camera.CameraSubject = myCharacter.Humanoid
+                 end
+            end
+        end
+    end
+end)
+
+
+
+
+user.CharacterAdded:Connect(function(newChar)
+	char = newChar
+	WaitUntilAlive()
+	root = char:FindFirstChild("HumanoidRootPart")
+    user.MaximumSimulationRadius = math.huge
+    user.SimulationRadius = math.huge
+	task.wait(1)
+end)
+
+Window:SelectTab(1)
+
+SaveManager:SetLibrary(Fluent)
+InterfaceManager:SetLibrary(Fluent)
+
+SaveManager:IgnoreThemeSettings()
+
+SaveManager:BuildConfigSection(Tabs.Ui)
+
+user.MaximumSimulationRadius = math.huge
+user.SimulationRadius = math.huge
+
+Fluent:Notify({
+    Title = "Info",
+    Content = "The script has been loaded.",
+    Duration = 4
+})
+
+task.spawn(function()
+    RunService.Stepped:Connect(function()
+        plrList()
+
+        if _G.VehicleClip then
+        local car = game:GetService("Workspace").Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+
+        if car then
+            for _, v in pairs(car:WaitForChild("Body"):FindFirstChild("Colliders"):GetChildren()) do
+                if v:IsA("Part") then
+                    v.CanCollide = false
+                end
+            end
+
+            for _, v in pairs(car:FindFirstChild("Wheels"):GetChildren()) do
+                if v:IsA("Part") then
+                    v.CanCollide = false
+                end
+            end
+        end
+        else
+        local car = game:GetService("Workspace").Vehicles:FindFirstChild(game.Players.LocalPlayer.Name.."'s Car")
+        if car then
+            for _, v in pairs(car:WaitForChild("Body"):FindFirstChild("Colliders"):GetChildren()) do
+                if v:IsA("Part") then
+                    v.CanCollide = true
+                end
+            end
+
+            for _, v in pairs(car:FindFirstChild("Wheels"):GetChildren()) do
+                if v:IsA("Part") then
+                    v.CanCollide = true
+                end
+            end
+        end
+       end
+    end)
+end)
